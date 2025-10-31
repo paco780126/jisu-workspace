@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>상품 상세 분석 - Web Analyzer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .nav {
+            background: #f8f9fa;
+            padding: 15px 30px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .nav a {
+            margin-right: 15px;
+            padding: 8px 16px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            transition: 0.3s;
+        }
+
+        .nav a:hover {
+            background: #764ba2;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 30px;
+            padding: 30px;
+        }
+
+        .product-preview {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+
+        .product-image {
+            width: 100%;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .product-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .product-info {
+            margin: 10px 0;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+        }
+
+        .info-label {
+            font-size: 13px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .analysis-section {
+            background: white;
+        }
+
+        .section-card {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+        }
+
+        .score-display {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            margin: 20px 0;
+        }
+
+        .score-item {
+            text-align: center;
+            padding: 20px;
+            background: white;
+            border-radius: 10px;
+            flex: 1;
+            margin: 0 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .score-label {
+            font-size: 14px;
+            color: #6c757d;
+            margin-bottom: 10px;
+        }
+
+        .score-value {
+            font-size: 32px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .score-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .badge-excellent { background: #28a745; color: white; }
+        .badge-good { background: #17a2b8; color: white; }
+        .badge-average { background: #ffc107; color: white; }
+        .badge-poor { background: #dc3545; color: white; }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 20px 0;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .stat-box {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: #6c757d;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .recommendation {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 25px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .recommendation h3 {
+            margin-bottom: 15px;
+        }
+
+        .recommendation ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .recommendation li {
+            padding: 8px 0;
+            padding-left: 20px;
+            position: relative;
+        }
+
+        .recommendation li:before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            font-weight: bold;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+            font-size: 18px;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border: 1px solid #c3e6cb;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border: 1px solid #f5c6cb;
+        }
+
+        /* 추가 스타일 */
+        .detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .detail-item {
+            background: white;
+            padding: 12px;
+            border-radius: 5px;
+            border-left: 3px solid #667eea;
+        }
+
+        .detail-label {
+            font-size: 12px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+
+        .detail-value {
+            font-size: 14px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .review-summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+
+        .rating-display {
+            text-align: center;
+        }
+
+        .rating-number {
+            font-size: 48px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .star-rating {
+            color: #ffc107;
+            font-size: 24px;
+        }
+
+        .review-bars {
+            flex: 1;
+            margin-left: 30px;
+        }
+
+        .review-bar {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+        }
+
+        .review-bar-label {
+            min-width: 60px;
+            font-size: 13px;
+            color: #6c757d;
+        }
+
+        .review-bar-track {
+            flex: 1;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 0 10px;
+        }
+
+        .review-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 10px;
+        }
+
+        .review-bar-value {
+            min-width: 40px;
+            text-align: right;
+            font-size: 13px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .keyword-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .keyword-tag {
+            background: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            border: 2px solid #667eea;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .trend-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin: 5px;
+        }
+
+        .trend-hot {
+            background: #ff4757;
+            color: white;
+        }
+
+        .trend-rising {
+            background: #ffc107;
+            color: white;
+        }
+
+        .trend-stable {
+            background: #28a745;
+            color: white;
+        }
+
+        .customer-segment {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+        }
+
+        .segment-item {
+            text-align: center;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            flex: 1;
+            margin: 0 5px;
+        }
+
+        .segment-icon {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .segment-label {
+            font-size: 13px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+
+        .segment-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .season-chart {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+        }
+
+        .season-item {
+            text-align: center;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            flex: 1;
+            margin: 0 5px;
+        }
+
+        .season-icon {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .season-label {
+            font-size: 13px;
+            color: #6c757d;
+            margin-bottom: 8px;
+        }
+
+        .season-bar {
+            height: 100px;
+            background: #e9ecef;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .season-bar-fill {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background: linear-gradient(180deg, #667eea, #764ba2);
+            border-radius: 8px;
+        }
+
+        .season-value {
+            margin-top: 8px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .insight-box {
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 5px solid #667eea;
+            margin: 15px 0;
+        }
+
+        .insight-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .insight-text {
+            font-size: 14px;
+            color: #495057;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 상품 상세 분석 시스템</h1>
+            <p>AI 기반 판매 가능성 분석 및 시장 통계</p>
+        </header>
+
+        <div class="nav">
+            <a href="/">🏠 메인으로</a>
+            <a href="javascript:window.close()">❌ 닫기</a>
+        </div>
+
+        <div id="loading" class="loading">
+            ⏳ 상품 데이터를 분석하는 중입니다...
+        </div>
+
+        <div id="main-content" class="main-content" style="display:none;">
+            <!-- 왼쪽: 상품 미리보기 -->
+            <div class="product-preview">
+                <img id="product-image" class="product-image" src="" alt="상품 이미지">
+                <div class="product-title" id="product-title"></div>
+
+                <div class="product-info">
+                    <div class="info-label">판매가</div>
+                    <div class="info-value" id="product-price"></div>
+                </div>
+
+                <div class="product-info">
+                    <div class="info-label">카테고리</div>
+                    <div class="info-value" id="product-category"></div>
+                </div>
+
+                <div class="product-info">
+                    <div class="info-label">판매몰</div>
+                    <div class="info-value" id="product-mall"></div>
+                </div>
+
+                <!-- 상세 정보 추가 -->
+                <div style="margin-top: 20px;">
+                    <h3 style="font-size: 16px; margin-bottom: 15px; color: #333;">📝 상세 정보</h3>
+                    <div class="detail-grid">
+                        <div class="detail-item">
+                            <div class="detail-label">브랜드</div>
+                            <div class="detail-value" id="product-brand">-</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">제조사</div>
+                            <div class="detail-value" id="product-maker">-</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">카테고리 상세</div>
+                            <div class="detail-value" id="product-category2">-</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">상품 타입</div>
+                            <div class="detail-value" id="product-type">일반상품</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="action-buttons">
+                    <button class="btn btn-secondary" onclick="window.open(productData.link, '_blank')">
+                        🔗 원본 보기
+                    </button>
+                </div>
+            </div>
+
+            <!-- 오른쪽: 분석 결과 -->
+            <div class="analysis-section">
+                <!-- AI 종합 점수 -->
+                <div class="section-card">
+                    <h2 class="section-title">🎯 AI 종합 평가</h2>
+                    <div class="score-display">
+                        <div class="score-item">
+                            <div class="score-label">판매 가능성</div>
+                            <div class="score-value" id="sales-score">-</div>
+                            <div class="score-badge" id="sales-badge"></div>
+                        </div>
+                        <div class="score-item">
+                            <div class="score-label">수익성</div>
+                            <div class="score-value" id="profit-score">-</div>
+                            <div class="score-badge" id="profit-badge"></div>
+                        </div>
+                        <div class="score-item">
+                            <div class="score-label">경쟁력</div>
+                            <div class="score-value" id="competition-score">-</div>
+                            <div class="score-badge" id="competition-badge"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 리뷰 분석 섹션 -->
+                <div class="section-card">
+                    <h2 class="section-title">⭐ 리뷰 및 평가 분석</h2>
+                    <div class="review-summary">
+                        <div class="rating-display">
+                            <div class="rating-number" id="average-rating">4.5</div>
+                            <div class="star-rating">★★★★☆</div>
+                            <div style="font-size: 13px; color: #6c757d; margin-top: 5px;">
+                                총 <span id="review-count">1,234</span>개 리뷰
+                            </div>
+                        </div>
+                        <div class="review-bars">
+                            <div class="review-bar">
+                                <div class="review-bar-label">5점</div>
+                                <div class="review-bar-track">
+                                    <div class="review-bar-fill" style="width: 65%;"></div>
+                                </div>
+                                <div class="review-bar-value">65%</div>
+                            </div>
+                            <div class="review-bar">
+                                <div class="review-bar-label">4점</div>
+                                <div class="review-bar-track">
+                                    <div class="review-bar-fill" style="width: 20%;"></div>
+                                </div>
+                                <div class="review-bar-value">20%</div>
+                            </div>
+                            <div class="review-bar">
+                                <div class="review-bar-label">3점</div>
+                                <div class="review-bar-track">
+                                    <div class="review-bar-fill" style="width: 10%;"></div>
+                                </div>
+                                <div class="review-bar-value">10%</div>
+                            </div>
+                            <div class="review-bar">
+                                <div class="review-bar-label">2점</div>
+                                <div class="review-bar-track">
+                                    <div class="review-bar-fill" style="width: 3%;"></div>
+                                </div>
+                                <div class="review-bar-value">3%</div>
+                            </div>
+                            <div class="review-bar">
+                                <div class="review-bar-label">1점</div>
+                                <div class="review-bar-track">
+                                    <div class="review-bar-fill" style="width: 2%;"></div>
+                                </div>
+                                <div class="review-bar-value">2%</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 20px;">
+                        <h3 style="font-size: 15px; margin-bottom: 10px; color: #333;">🔑 핵심 리뷰 키워드</h3>
+                        <div class="keyword-tags" id="review-keywords"></div>
+                    </div>
+                </div>
+
+                <!-- 스타일/트렌드 분석 -->
+                <div class="section-card">
+                    <h2 class="section-title">👗 스타일 & 트렌드 분석</h2>
+                    <div class="insight-box">
+                        <div class="insight-title">💡 이 상품은 이런 스타일이에요!</div>
+                        <div class="insight-text" id="style-analysis">
+                            분석 중...
+                        </div>
+                    </div>
+                    <div style="margin-top: 15px;">
+                        <h3 style="font-size: 15px; margin-bottom: 10px; color: #333;">🔥 트렌드 상태</h3>
+                        <div id="trend-badges"></div>
+                    </div>
+                </div>
+
+                <!-- 타겟 고객층 분석 -->
+                <div class="section-card">
+                    <h2 class="section-title">👥 타겟 고객층 분석</h2>
+                    <div class="customer-segment">
+                        <div class="segment-item">
+                            <div class="segment-icon">👩</div>
+                            <div class="segment-label">여성 고객</div>
+                            <div class="segment-value" id="female-ratio">85%</div>
+                        </div>
+                        <div class="segment-item">
+                            <div class="segment-icon">👨</div>
+                            <div class="segment-label">남성 고객</div>
+                            <div class="segment-value" id="male-ratio">15%</div>
+                        </div>
+                        <div class="segment-item">
+                            <div class="segment-icon">🎂</div>
+                            <div class="segment-label">주요 연령대</div>
+                            <div class="segment-value" id="age-group">20-30대</div>
+                        </div>
+                    </div>
+                    <div class="insight-box">
+                        <div class="insight-title">🎯 추천 타겟</div>
+                        <div class="insight-text" id="target-analysis">
+                            분석 중...
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 계절성 분석 -->
+                <div class="section-card">
+                    <h2 class="section-title">📅 계절별 판매 예측</h2>
+                    <div class="season-chart">
+                        <div class="season-item">
+                            <div class="season-icon">🌸</div>
+                            <div class="season-label">봄 (3-5월)</div>
+                            <div class="season-bar">
+                                <div class="season-bar-fill" id="spring-bar"></div>
+                            </div>
+                            <div class="season-value" id="spring-value">-</div>
+                        </div>
+                        <div class="season-item">
+                            <div class="season-icon">☀️</div>
+                            <div class="season-label">여름 (6-8월)</div>
+                            <div class="season-bar">
+                                <div class="season-bar-fill" id="summer-bar"></div>
+                            </div>
+                            <div class="season-value" id="summer-value">-</div>
+                        </div>
+                        <div class="season-item">
+                            <div class="season-icon">🍂</div>
+                            <div class="season-label">가을 (9-11월)</div>
+                            <div class="season-bar">
+                                <div class="season-bar-fill" id="fall-bar"></div>
+                            </div>
+                            <div class="season-value" id="fall-value">-</div>
+                        </div>
+                        <div class="season-item">
+                            <div class="season-icon">❄️</div>
+                            <div class="season-label">겨울 (12-2월)</div>
+                            <div class="season-bar">
+                                <div class="season-bar-fill" id="winter-bar"></div>
+                            </div>
+                            <div class="season-value" id="winter-value">-</div>
+                        </div>
+                    </div>
+                    <div class="insight-box">
+                        <div class="insight-title">📊 계절별 판매 전략</div>
+                        <div class="insight-text" id="season-strategy">
+                            분석 중...
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 가격 트렌드 그래프 -->
+                <div class="section-card">
+                    <h2 class="section-title">📈 가격 트렌드 분석 (최근 30일)</h2>
+                    <div class="chart-container">
+                        <canvas id="price-trend-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 예상 수익률 -->
+                <div class="section-card">
+                    <h2 class="section-title">💰 예상 수익 분석</h2>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">권장 판매가</div>
+                            <div class="stat-value" id="recommended-price"></div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">권장 매입가</div>
+                            <div class="stat-value" id="recommended-cost"></div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">예상 순이익</div>
+                            <div class="stat-value" id="estimated-profit"></div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">예상 마진율</div>
+                            <div class="stat-value" id="profit-margin"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 시장 경쟁력 -->
+                <div class="section-card">
+                    <h2 class="section-title">🏆 시장 경쟁력 분석</h2>
+                    <div class="chart-container">
+                        <canvas id="competition-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- AI 추천 -->
+                <div class="recommendation">
+                    <h3>💡 AI 추천 사항</h3>
+                    <ul id="ai-recommendations"></ul>
+                </div>
+
+                <!-- 등록 버튼 -->
+                <div class="action-buttons">
+                    <button class="btn btn-success" id="register-btn" onclick="registerProduct()">
+                        ✅ 우리 쇼핑몰에 등록하기
+                    </button>
+                </div>
+
+                <div id="result-message"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let productData = null;
+        let priceTrendChart = null;
+        let competitionChart = null;
+
+        // 페이지 로드 시 실행
+        window.addEventListener('DOMContentLoaded', () => {
+            loadProductData();
+        });
+
+        // 상품 데이터 로드
+        async function loadProductData() {
+            // URL에서 product_id 추출
+            const urlParts = window.location.pathname.split('/');
+            const productId = urlParts[urlParts.length - 1];
+
+            if (!productId) {
+                document.getElementById('loading').innerHTML = '❌ 상품 ID를 찾을 수 없습니다.';
+                return;
+            }
+
+            try {
+                // API에서 상품 데이터 조회
+                const response = await fetch(`http://localhost:8001/api/products/${productId}`);
+                if (!response.ok) throw new Error('상품을 찾을 수 없습니다');
+
+                const data = await response.json();
+                if (!data.success) throw new Error(data.error);
+
+                const product = data.product;
+
+                // productData 구조 변환
+                productData = {
+                    title: product.name,
+                    image: product.image_url,
+                    lprice: product.price,
+                    category1: product.category,
+                    mallName: '지수 쇼핑몰',
+                    brand: '',
+                    maker: '',
+                    category2: '',
+                    productType: '1'
+                };
+
+                displayProductInfo();
+
+                // 분석 데이터가 있으면 표시, 없으면 새로 분석
+                if (product.analysis_data) {
+                    displaySavedAnalysis(JSON.parse(product.analysis_data));
+                } else {
+                    analyzeProduct();
+                }
+
+                // 등록 버튼 숨기기 (이미 등록된 상품이므로)
+                document.getElementById('register-btn').style.display = 'none';
+
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('loading').innerHTML = `❌ ${error.message}`;
+            }
+        }
+
+        // 상품 정보 표시
+        function displayProductInfo() {
+            document.getElementById('product-image').src = productData.image;
+            document.getElementById('product-title').textContent = productData.title;
+            document.getElementById('product-price').textContent = `${parseInt(productData.lprice).toLocaleString()}원`;
+            document.getElementById('product-category').textContent = productData.category1 || '기타';
+            document.getElementById('product-mall').textContent = productData.mallName || '온라인 쇼핑몰';
+
+            // 상세 정보 표시
+            document.getElementById('product-brand').textContent = productData.brand || '미등록';
+            document.getElementById('product-maker').textContent = productData.maker || '미등록';
+            document.getElementById('product-category2').textContent = productData.category2 || '-';
+            document.getElementById('product-type').textContent = productData.productType === '1' ? '일반상품' :
+                                                                   productData.productType === '2' ? '중고상품' :
+                                                                   productData.productType === '3' ? '단종상품' :
+                                                                   productData.productType === '4' ? '재고상품' : '일반상품';
+        }
+
+        // 상품 분석
+        function analyzeProduct() {
+            const price = parseInt(productData.lprice);
+
+            // 판매 가능성 점수 계산 (가격 기반)
+            const salesScore = calculateSalesScore(price);
+            const profitScore = calculateProfitScore(price);
+            const competitionScore = Math.floor(60 + Math.random() * 30); // 60-90
+
+            // 점수 표시
+            displayScore('sales-score', salesScore, 'sales-badge');
+            displayScore('profit-score', profitScore, 'profit-badge');
+            displayScore('competition-score', competitionScore, 'competition-badge');
+
+            // 수익 분석
+            const recommendedPrice = Math.round(price * 1.3); // 30% 마진
+            const recommendedCost = Math.round(price * 0.7); // 70% 매입
+            const estimatedProfit = recommendedPrice - price;
+            const profitMargin = Math.round((estimatedProfit / recommendedPrice) * 100);
+
+            document.getElementById('recommended-price').textContent = `${recommendedPrice.toLocaleString()}원`;
+            document.getElementById('recommended-cost').textContent = `${recommendedCost.toLocaleString()}원`;
+            document.getElementById('estimated-profit').textContent = `${estimatedProfit.toLocaleString()}원`;
+            document.getElementById('profit-margin').textContent = `${profitMargin}%`;
+
+            // 그래프 생성
+            createPriceTrendChart(price);
+            createCompetitionChart(salesScore, profitScore, competitionScore);
+
+            // AI 추천 생성
+            generateRecommendations(salesScore, profitScore, competitionScore);
+
+            // 리뷰 분석 데이터 생성
+            generateReviewAnalysis(price);
+
+            // 스타일 분석 생성
+            generateStyleAnalysis();
+
+            // 타겟 고객 분석 생성
+            generateCustomerAnalysis();
+
+            // 계절성 분석 생성
+            generateSeasonalAnalysis();
+
+            // 로딩 완료
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('main-content').style.display = 'grid';
+        }
+
+        // 판매 가능성 점수 계산
+        function calculateSalesScore(price) {
+            if (price < 30000) return Math.floor(80 + Math.random() * 15); // 80-95
+            if (price < 100000) return Math.floor(70 + Math.random() * 20); // 70-90
+            if (price < 300000) return Math.floor(60 + Math.random() * 25); // 60-85
+            return Math.floor(50 + Math.random() * 30); // 50-80
+        }
+
+        // 수익성 점수 계산
+        function calculateProfitScore(price) {
+            if (price < 50000) return Math.floor(60 + Math.random() * 20); // 60-80
+            if (price < 200000) return Math.floor(70 + Math.random() * 20); // 70-90
+            return Math.floor(75 + Math.random() * 20); // 75-95
+        }
+
+        // 점수 표시
+        function displayScore(scoreId, score, badgeId) {
+            document.getElementById(scoreId).textContent = score;
+
+            const badgeElement = document.getElementById(badgeId);
+            if (score >= 85) {
+                badgeElement.textContent = '우수';
+                badgeElement.className = 'score-badge badge-excellent';
+            } else if (score >= 70) {
+                badgeElement.textContent = '양호';
+                badgeElement.className = 'score-badge badge-good';
+            } else if (score >= 60) {
+                badgeElement.textContent = '보통';
+                badgeElement.className = 'score-badge badge-average';
+            } else {
+                badgeElement.textContent = '주의';
+                badgeElement.className = 'score-badge badge-poor';
+            }
+        }
+
+        // 가격 트렌드 차트 생성
+        function createPriceTrendChart(currentPrice) {
+            const ctx = document.getElementById('price-trend-chart').getContext('2d');
+
+            // 가상 가격 데이터 생성 (최근 30일)
+            const labels = [];
+            const data = [];
+            for (let i = 29; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                labels.push(`${date.getMonth() + 1}/${date.getDate()}`);
+
+                const variance = (Math.random() - 0.5) * 0.1 * currentPrice;
+                data.push(Math.round(currentPrice + variance));
+            }
+
+            priceTrendChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '판매가 추이',
+                        data: data,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                callback: function(value) {
+                                    return value.toLocaleString() + '원';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 경쟁력 차트 생성
+        function createCompetitionChart(sales, profit, competition) {
+            const ctx = document.getElementById('competition-chart').getContext('2d');
+
+            competitionChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['판매 가능성', '수익성', '경쟁력', '시장 트렌드', '고객 수요'],
+                    datasets: [{
+                        label: '이 상품',
+                        data: [sales, profit, competition, Math.floor(70 + Math.random() * 20), Math.floor(65 + Math.random() * 25)],
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                        borderWidth: 2
+                    }, {
+                        label: '시장 평균',
+                        data: [70, 70, 70, 70, 70],
+                        borderColor: '#6c757d',
+                        backgroundColor: 'rgba(108, 117, 125, 0.1)',
+                        borderWidth: 1,
+                        borderDash: [5, 5]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        // AI 추천 생성
+        function generateRecommendations(sales, profit, competition) {
+            const recommendations = [];
+
+            if (sales >= 80) {
+                recommendations.push('높은 판매 가능성: 즉시 등록을 권장합니다');
+            } else if (sales >= 60) {
+                recommendations.push('보통 판매 가능성: 프로모션과 함께 등록하면 좋습니다');
+            } else {
+                recommendations.push('낮은 판매 가능성: 가격 조정 후 등록을 검토하세요');
+            }
+
+            if (profit >= 80) {
+                recommendations.push('우수한 수익성: 높은 마진을 기대할 수 있습니다');
+            } else if (profit >= 60) {
+                recommendations.push('적정 수익성: 안정적인 수익을 기대할 수 있습니다');
+            }
+
+            if (competition >= 75) {
+                recommendations.push('강한 경쟁력: 시장에서 경쟁 우위를 가질 수 있습니다');
+            } else if (competition < 60) {
+                recommendations.push('경쟁 심화: 차별화 전략이 필요합니다');
+            }
+
+            const price = parseInt(productData.lprice);
+            if (price < 50000) {
+                recommendations.push('저가 상품: 빠른 회전율을 기대할 수 있습니다');
+            } else if (price > 200000) {
+                recommendations.push('고가 상품: 충분한 재고 관리가 필요합니다');
+            }
+
+            // 추천 사항 표시
+            const recommendationsList = document.getElementById('ai-recommendations');
+            recommendationsList.innerHTML = recommendations.map(rec => `<li>${rec}</li>`).join('');
+        }
+
+        // 리뷰 분석 데이터 생성
+        function generateReviewAnalysis(price) {
+            // 가격대별 리뷰 키워드 생성
+            const keywords = [];
+            const category = productData.category1 || '';
+
+            if (price < 50000) {
+                keywords.push('가성비 좋음', '배송 빠름', '저렴한 가격', '추천해요', '만족스러워요');
+            } else if (price < 150000) {
+                keywords.push('품질 우수', '실용적임', '가성비 좋음', '디자인 예쁨', '재구매 의사');
+            } else {
+                keywords.push('프리미엄 품질', '고급스러움', '만족도 높음', '브랜드 신뢰', '투자 가치');
+            }
+
+            // 카테고리별 추가 키워드
+            if (category.includes('패션') || category.includes('의류')) {
+                keywords.push('핏 좋음', '색상 예쁨');
+            } else if (category.includes('뷰티') || category.includes('화장품')) {
+                keywords.push('효과 좋음', '피부 자극 없음');
+            } else if (category.includes('디지털') || category.includes('가전')) {
+                keywords.push('성능 우수', '조작 간편');
+            }
+
+            // 키워드 표시
+            const keywordHtml = keywords.slice(0, 5).map(kw => `<div class="keyword-tag">${kw}</div>`).join('');
+            document.getElementById('review-keywords').innerHTML = keywordHtml;
+        }
+
+        // 스타일 분석 생성
+        function generateStyleAnalysis() {
+            const title = productData.title.toLowerCase();
+            const category = productData.category1 || '';
+            const price = parseInt(productData.lprice);
+
+            let styleText = '';
+            let trendBadges = '';
+
+            // 카테고리별 스타일 분석
+            if (category.includes('패션') || category.includes('의류')) {
+                if (title.includes('캐주얼') || title.includes('데일리')) {
+                    styleText = '편안하고 실용적인 데일리 스타일로, 20-30대 여성에게 인기가 많습니다. 일상복으로 활용도가 높아 꾸준한 판매가 예상됩니다.';
+                    trendBadges = '<span class="trend-badge trend-stable">🔥 안정 트렌드</span><span class="trend-badge trend-rising">📈 수요 증가</span>';
+                } else if (title.includes('정장') || title.includes('오피스')) {
+                    styleText = '세련되고 단정한 오피스룩 스타일입니다. 직장인 여성 타겟으로 봄/가을 시즌에 판매량이 증가합니다.';
+                    trendBadges = '<span class="trend-badge trend-stable">💼 직장인 선호</span>';
+                } else {
+                    styleText = '모던하고 트렌디한 스타일로 젊은 층에게 어필할 수 있습니다. SNS 마케팅과 함께하면 효과적입니다.';
+                    trendBadges = '<span class="trend-badge trend-hot">🔥 HOT</span>';
+                }
+            } else if (category.includes('뷰티') || category.includes('화장품')) {
+                styleText = '최신 뷰티 트렌드를 반영한 상품입니다. 젊은 여성층의 관심이 높고, 리뷰와 입소문이 중요한 카테고리입니다.';
+                trendBadges = '<span class="trend-badge trend-rising">📈 인기 상승</span><span class="trend-badge trend-hot">💄 트렌디</span>';
+            } else if (category.includes('디지털') || category.includes('가전')) {
+                styleText = '실용성과 기능성을 중시하는 소비자에게 적합합니다. 스펙과 가격 경쟁력이 중요한 품목입니다.';
+                trendBadges = '<span class="trend-badge trend-stable">⚡ 실용적</span>';
+            } else if (category.includes('생활') || category.includes('주방')) {
+                styleText = '일상 생활에 필요한 실용적인 아이템입니다. 계절과 무관하게 꾸준한 수요가 있습니다.';
+                trendBadges = '<span class="trend-badge trend-stable">🏠 생활필수</span>';
+            } else {
+                styleText = '다양한 연령층에게 어필할 수 있는 범용 상품입니다. 적절한 가격 설정과 프로모션으로 판매를 늘릴 수 있습니다.';
+                trendBadges = '<span class="trend-badge trend-stable">✨ 범용성</span>';
+            }
+
+            // 가격대별 추가 분석
+            if (price < 30000) {
+                styleText += ' 저가 세그먼트로 빠른 회전율을 기대할 수 있습니다.';
+            } else if (price > 200000) {
+                styleText += ' 고가 세그먼트로 타겟 마케팅이 필요합니다.';
+            }
+
+            document.getElementById('style-analysis').innerHTML = styleText;
+            document.getElementById('trend-badges').innerHTML = trendBadges;
+        }
+
+        // 타겟 고객 분석 생성
+        function generateCustomerAnalysis() {
+            const category = productData.category1 || '';
+            const price = parseInt(productData.lprice);
+
+            let femaleRatio = 50;
+            let maleRatio = 50;
+            let ageGroup = '전연령';
+            let targetText = '';
+
+            // 카테고리별 타겟 분석
+            if (category.includes('패션') || category.includes('의류')) {
+                femaleRatio = 75;
+                maleRatio = 25;
+                ageGroup = '20-30대';
+                targetText = '20-30대 여성을 주요 타겟으로 설정하세요. 인스타그램, 블로그 마케팅이 효과적입니다.';
+            } else if (category.includes('뷰티') || category.includes('화장품')) {
+                femaleRatio = 90;
+                maleRatio = 10;
+                ageGroup = '20-40대';
+                targetText = '뷰티에 관심 많은 20-40대 여성이 주요 고객입니다. 리뷰와 체험단 마케팅을 활용하세요.';
+            } else if (category.includes('디지털') || category.includes('가전')) {
+                femaleRatio = 35;
+                maleRatio = 65;
+                ageGroup = '30-40대';
+                targetText = '실용성을 중시하는 30-40대 남성이 주요 고객입니다. 스펙과 가성비를 강조하세요.';
+            } else if (category.includes('스포츠') || category.includes('레저')) {
+                femaleRatio = 40;
+                maleRatio = 60;
+                ageGroup = '20-40대';
+                targetText = '활동적인 20-40대를 타겟으로 설정하세요. 아웃도어 시즌에 판매가 증가합니다.';
+            } else {
+                femaleRatio = 55;
+                maleRatio = 45;
+                ageGroup = '전연령';
+                targetText = '폭넓은 연령층을 타겟으로 할 수 있습니다. 다양한 마케팅 채널을 활용하세요.';
+            }
+
+            // 가격대별 타겟 조정
+            if (price < 30000) {
+                targetText += ' 저가 세그먼트로 학생과 사회초년생도 주요 고객입니다.';
+            } else if (price > 150000) {
+                targetText += ' 고가 세그먼트로 구매력 있는 30대 이상을 타겟으로 하세요.';
+            }
+
+            document.getElementById('female-ratio').textContent = femaleRatio + '%';
+            document.getElementById('male-ratio').textContent = maleRatio + '%';
+            document.getElementById('age-group').textContent = ageGroup;
+            document.getElementById('target-analysis').innerHTML = targetText;
+        }
+
+        // 계절성 분석 생성
+        function generateSeasonalAnalysis() {
+            const category = productData.category1 || '';
+            const title = productData.title.toLowerCase();
+
+            let spring = 70, summer = 70, fall = 70, winter = 70;
+            let strategyText = '';
+
+            // 카테고리별 계절성 분석
+            if (category.includes('패션') || category.includes('의류')) {
+                if (title.includes('반팔') || title.includes('반바지') || title.includes('샌들')) {
+                    spring = 60; summer = 95; fall = 40; winter = 20;
+                    strategyText = '여름철 집중 판매 전략을 세우세요. 봄 시즌부터 선판매를 시작하고, 여름 성수기에 대량 판매를 진행하세요.';
+                } else if (title.includes('패딩') || title.includes('코트') || title.includes('니트')) {
+                    spring = 30; summer = 15; fall = 75; winter = 95;
+                    strategyText = '겨울철 주력 상품입니다. 가을부터 예약 판매를 시작하고, 초겨울 성수기를 노리세요.';
+                } else if (title.includes('자켓') || title.includes('가디건')) {
+                    spring = 85; summer = 40; fall = 90; winter = 60;
+                    strategyText = '환절기 필수 아이템입니다. 봄/가을 시즌에 집중하고, 사계절 활용 가능함을 강조하세요.';
+                } else {
+                    spring = 75; summer = 65; fall = 80; winter = 70;
+                    strategyText = '사계절 판매 가능한 상품입니다. 계절별 스타일링 제안으로 꾸준한 판매를 유지하세요.';
+                }
+            } else if (category.includes('뷰티') || category.includes('화장품')) {
+                if (title.includes('선크림') || title.includes('자외선')) {
+                    spring = 70; summer = 95; fall = 50; winter = 30;
+                    strategyText = '여름 필수 아이템입니다. 봄부터 판매를 시작하고, 여름 성수기에 프로모션을 집중하세요.';
+                } else {
+                    spring = 80; summer = 75; fall = 85; winter = 80;
+                    strategyText = '사계절 수요가 있는 뷰티 상품입니다. 계절별 피부 고민에 맞춰 마케팅하세요.';
+                }
+            } else if (category.includes('레저') || category.includes('캠핑')) {
+                spring = 85; summer = 90; fall = 75; winter = 40;
+                strategyText = '봄/여름 아웃도어 시즌에 판매가 집중됩니다. 연휴 시즌을 노린 마케팅이 효과적입니다.';
+            } else {
+                spring = 75; summer = 70; fall = 75; winter = 80;
+                strategyText = '계절 영향이 적은 상품입니다. 연중 꾸준한 판매 전략을 세우고, 특정 시즌에 프로모션을 추가하세요.';
+            }
+
+            // 계절별 그래프 표시
+            document.getElementById('spring-bar').style.height = spring + '%';
+            document.getElementById('spring-value').textContent = spring + '점';
+
+            document.getElementById('summer-bar').style.height = summer + '%';
+            document.getElementById('summer-value').textContent = summer + '점';
+
+            document.getElementById('fall-bar').style.height = fall + '%';
+            document.getElementById('fall-value').textContent = fall + '점';
+
+            document.getElementById('winter-bar').style.height = winter + '%';
+            document.getElementById('winter-value').textContent = winter + '점';
+
+            document.getElementById('season-strategy').innerHTML = strategyText;
+        }
+
+        // 저장된 분석 데이터 표시
+        function displaySavedAnalysis(analysisData) {
+            // AI 점수
+            document.getElementById('sales-score').textContent = analysisData.scores.sales;
+            document.getElementById('profit-score').textContent = analysisData.scores.profit;
+            document.getElementById('competition-score').textContent = analysisData.scores.competition;
+
+            // 배지 표시
+            displayScore('sales-score', parseInt(analysisData.scores.sales), 'sales-badge');
+            displayScore('profit-score', parseInt(analysisData.scores.profit), 'profit-badge');
+            displayScore('competition-score', parseInt(analysisData.scores.competition), 'competition-badge');
+
+            // 리뷰 분석
+            document.getElementById('average-rating').textContent = analysisData.reviews.averageRating;
+            document.getElementById('review-count').textContent = analysisData.reviews.reviewCount;
+            document.getElementById('review-keywords').innerHTML =
+                analysisData.reviews.keywords.map(kw => `<div class="keyword-tag">${kw}</div>`).join('');
+
+            // 스타일 분석
+            document.getElementById('style-analysis').textContent = analysisData.style.analysis;
+            document.getElementById('trend-badges').innerHTML =
+                analysisData.style.trends.map(trend => {
+                    if (trend.includes('HOT')) return `<span class="trend-badge trend-hot">${trend}</span>`;
+                    if (trend.includes('상승') || trend.includes('인기')) return `<span class="trend-badge trend-rising">${trend}</span>`;
+                    return `<span class="trend-badge trend-stable">${trend}</span>`;
+                }).join('');
+
+            // 타겟 고객
+            document.getElementById('female-ratio').textContent = analysisData.target.femaleRatio;
+            document.getElementById('male-ratio').textContent = analysisData.target.maleRatio;
+            document.getElementById('age-group').textContent = analysisData.target.ageGroup;
+            document.getElementById('target-analysis').textContent = analysisData.target.analysis;
+
+            // 계절성 분석
+            document.getElementById('spring-bar').style.height = analysisData.seasonal.spring;
+            document.getElementById('spring-value').textContent = analysisData.seasonal.spring;
+            document.getElementById('summer-bar').style.height = analysisData.seasonal.summer;
+            document.getElementById('summer-value').textContent = analysisData.seasonal.summer;
+            document.getElementById('fall-bar').style.height = analysisData.seasonal.fall;
+            document.getElementById('fall-value').textContent = analysisData.seasonal.fall;
+            document.getElementById('winter-bar').style.height = analysisData.seasonal.winter;
+            document.getElementById('winter-value').textContent = analysisData.seasonal.winter;
+            document.getElementById('season-strategy').textContent = analysisData.seasonal.strategy;
+
+            // 수익 정보
+            document.getElementById('recommended-price').textContent = analysisData.profit.recommendedPrice;
+            document.getElementById('recommended-cost').textContent = analysisData.profit.recommendedCost;
+            document.getElementById('estimated-profit').textContent = analysisData.profit.estimatedProfit;
+            document.getElementById('profit-margin').textContent = analysisData.profit.profitMargin;
+
+            // AI 추천
+            document.getElementById('ai-recommendations').innerHTML =
+                analysisData.recommendations.map(rec => `<li>${rec}</li>`).join('');
+
+            // 상세 정보
+            if (analysisData.details) {
+                productData.brand = analysisData.details.brand;
+                productData.maker = analysisData.details.maker;
+                productData.category2 = analysisData.details.category2;
+                productData.productType = analysisData.details.productType;
+                productData.mallName = analysisData.details.mallName || '지수 쇼핑몰';
+
+                document.getElementById('product-brand').textContent = analysisData.details.brand;
+                document.getElementById('product-maker').textContent = analysisData.details.maker;
+                document.getElementById('product-category2').textContent = analysisData.details.category2;
+                document.getElementById('product-type').textContent =
+                    analysisData.details.productType === '1' ? '일반상품' :
+                    analysisData.details.productType === '2' ? '중고상품' :
+                    analysisData.details.productType === '3' ? '단종상품' :
+                    analysisData.details.productType === '4' ? '재고상품' : '일반상품';
+            }
+
+            // 가격 트렌드 차트 생성
+            createPriceTrendChart(parseInt(productData.lprice));
+            // 경쟁력 차트 생성
+            createCompetitionChart(
+                parseInt(analysisData.scores.sales),
+                parseInt(analysisData.scores.profit),
+                parseInt(analysisData.scores.competition)
+            );
+
+            // 로딩 완료
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('main-content').style.display = 'grid';
+        }
+
+        // 상품 등록
+        async function registerProduct() {
+            const registerBtn = document.getElementById('register-btn');
+            registerBtn.disabled = true;
+            registerBtn.textContent = '⏳ 등록 중...';
+
+            try {
+                // 분석 데이터 수집
+                const analysisData = {
+                    // AI 점수
+                    scores: {
+                        sales: document.getElementById('sales-score').textContent,
+                        profit: document.getElementById('profit-score').textContent,
+                        competition: document.getElementById('competition-score').textContent
+                    },
+                    // 리뷰 분석
+                    reviews: {
+                        averageRating: document.getElementById('average-rating').textContent,
+                        reviewCount: document.getElementById('review-count').textContent,
+                        keywords: Array.from(document.querySelectorAll('.keyword-tag')).map(el => el.textContent)
+                    },
+                    // 스타일 분석
+                    style: {
+                        analysis: document.getElementById('style-analysis').textContent,
+                        trends: Array.from(document.querySelectorAll('.trend-badge')).map(el => el.textContent)
+                    },
+                    // 타겟 고객
+                    target: {
+                        femaleRatio: document.getElementById('female-ratio').textContent,
+                        maleRatio: document.getElementById('male-ratio').textContent,
+                        ageGroup: document.getElementById('age-group').textContent,
+                        analysis: document.getElementById('target-analysis').textContent
+                    },
+                    // 계절성 분석
+                    seasonal: {
+                        spring: document.getElementById('spring-value').textContent,
+                        summer: document.getElementById('summer-value').textContent,
+                        fall: document.getElementById('fall-value').textContent,
+                        winter: document.getElementById('winter-value').textContent,
+                        strategy: document.getElementById('season-strategy').textContent
+                    },
+                    // 수익 정보
+                    profit: {
+                        recommendedPrice: document.getElementById('recommended-price').textContent,
+                        recommendedCost: document.getElementById('recommended-cost').textContent,
+                        estimatedProfit: document.getElementById('estimated-profit').textContent,
+                        profitMargin: document.getElementById('profit-margin').textContent
+                    },
+                    // AI 추천
+                    recommendations: Array.from(document.querySelectorAll('#ai-recommendations li')).map(el => el.textContent),
+                    // 상품 상세 정보
+                    details: {
+                        brand: productData.brand || '미등록',
+                        maker: productData.maker || '미등록',
+                        category2: productData.category2 || '-',
+                        productType: productData.productType || '1',
+                        mallName: productData.mallName,
+                        link: productData.link
+                    }
+                };
+
+                const response = await fetch('http://localhost:8001/api/products', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        name: productData.title,
+                        description: productData.title,
+                        price: parseInt(productData.lprice),
+                        category: productData.category1 || '기타',
+                        image_url: productData.image,
+                        stock_quantity: 100,
+                        analysis_data: JSON.stringify(analysisData)
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    document.getElementById('result-message').innerHTML = `
+                        <div class="success-message">
+                            ✅ 상품이 성공적으로 등록되었습니다!<br>
+                            <a href="http://localhost:8001/homepage" target="_blank" style="color:#155724; text-decoration:underline; font-weight:bold;">
+                                쇼핑몰에서 확인하기 →
+                            </a>
+                        </div>
+                    `;
+                    registerBtn.textContent = '✅ 등록 완료';
+                } else {
+                    throw new Error(result.error || '등록 실패');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('result-message').innerHTML = `
+                    <div class="error-message">
+                        ❌ 등록 중 오류가 발생했습니다: ${error.message}
+                    </div>
+                `;
+                registerBtn.disabled = false;
+                registerBtn.textContent = '✅ 우리 쇼핑몰에 등록하기';
+            }
+        }
+    </script>
+</body>
+</html>
