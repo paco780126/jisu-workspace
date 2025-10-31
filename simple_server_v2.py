@@ -735,6 +735,77 @@ def shop_product_detail(product_id):
             border-color: #667eea;
             transform: scale(1.05);
         }}
+        .modal {{
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }}
+        .modal-content {{
+            background-color: white;
+            margin: 10% auto;
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }}
+        .modal-header {{
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 20px;
+        }}
+        .form-group {{
+            margin-bottom: 15px;
+        }}
+        .form-label {{
+            display: block;
+            font-size: 0.9em;
+            color: #555;
+            margin-bottom: 5px;
+        }}
+        .form-input {{
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e8e8e8;
+            border-radius: 8px;
+            font-size: 1em;
+        }}
+        .form-input:focus {{
+            outline: none;
+            border-color: #667eea;
+        }}
+        .modal-buttons {{
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }}
+        .btn-submit {{
+            flex: 1;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+        }}
+        .btn-cancel {{
+            flex: 1;
+            padding: 15px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            cursor: pointer;
+        }}
         .product-info {{
             display: flex;
             flex-direction: column;
@@ -812,7 +883,7 @@ def shop_product_detail(product_id):
                     <strong>재고:</strong> {stock}개 남음
                 </div>
                 {target_html}
-                <button class="buy-button" onclick="alert('주문 기능은 곧 오픈됩니다! 💕')">
+                <button class="buy-button" onclick="showOrderModal()">
                     🛒 지금 구매하기
                 </button>
             </div>
@@ -838,12 +909,178 @@ def shop_product_detail(product_id):
             </div>
         </div>
     </div>
+
+    <!-- 주문 모달 -->
+    <div id="orderModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">🛒 주문하기</div>
+            <form id="orderForm">
+                <div class="form-group">
+                    <label class="form-label">이름 *</label>
+                    <input type="text" id="customerName" class="form-input" required placeholder="성함을 입력하세요">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">연락처 *</label>
+                    <input type="tel" id="customerPhone" class="form-input" required placeholder="010-1234-5678">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">배송지 주소 *</label>
+                    <input type="text" id="customerAddress" class="form-input" required placeholder="배송받으실 주소를 입력하세요">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">수량</label>
+                    <input type="number" id="quantity" class="form-input" value="1" min="1" max="{stock}">
+                </div>
+                <div class="modal-buttons">
+                    <button type="button" class="btn-cancel" onclick="closeOrderModal()">취소</button>
+                    <button type="submit" class="btn-submit">주문하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const productId = {product_id};
+        const productPrice = {price};
+
+        function showOrderModal() {{
+            document.getElementById('orderModal').style.display = 'block';
+        }}
+
+        function closeOrderModal() {{
+            document.getElementById('orderModal').style.display = 'none';
+        }}
+
+        document.getElementById('orderForm').addEventListener('submit', async (e) => {{
+            e.preventDefault();
+
+            const customerName = document.getElementById('customerName').value;
+            const customerPhone = document.getElementById('customerPhone').value;
+            const customerAddress = document.getElementById('customerAddress').value;
+            const quantity = parseInt(document.getElementById('quantity').value);
+
+            try {{
+                const response = await fetch('http://localhost:8001/api/orders', {{
+                    method: 'POST',
+                    headers: {{
+                        'Content-Type': 'application/json'
+                    }},
+                    body: JSON.stringify({{
+                        product_id: productId,
+                        quantity: quantity,
+                        customer_name: customerName,
+                        customer_phone: customerPhone,
+                        customer_address: customerAddress
+                    }})
+                }});
+
+                const result = await response.json();
+
+                if (result.success) {{
+                    alert(`주문이 완료되었습니다!\\n주문번호: ${{result.order_id}}\\n총 금액: ${{result.total_price.toLocaleString()}}원`);
+                    closeOrderModal();
+                    // 폼 초기화
+                    document.getElementById('orderForm').reset();
+                }} else {{
+                    alert(`주문 실패: ${{result.error}}`);
+                }}
+            }} catch (error) {{
+                alert('주문 처리 중 오류가 발생했습니다.');
+                console.error('Order error:', error);
+            }}
+        }});
+
+        // 모달 외부 클릭 시 닫기
+        window.onclick = function(event) {{
+            const modal = document.getElementById('orderModal');
+            if (event.target == modal) {{
+                closeOrderModal();
+            }}
+        }}
+    </script>
 </body>
 </html>
         '''
 
     except Exception as e:
         return f'<h1>오류 발생</h1><p>{str(e)}</p>', 500
+
+# 주문 생성 API
+@app.route('/api/orders', methods=['POST'])
+def create_order():
+    """주문 생성 API"""
+    try:
+        data = request.get_json()
+        product_id = data.get('product_id')
+        quantity = data.get('quantity', 1)
+        customer_name = data.get('customer_name', '게스트')
+        customer_phone = data.get('customer_phone', '')
+        customer_address = data.get('customer_address', '')
+
+        if not product_id:
+            return jsonify({'success': False, 'error': '상품 ID가 필요합니다'}), 400
+
+        # 상품 정보 조회
+        conn = get_db_connection()
+        product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
+
+        if not product:
+            conn.close()
+            return jsonify({'success': False, 'error': '상품을 찾을 수 없습니다'}), 404
+
+        # 재고 확인
+        if product['stock_quantity'] < quantity:
+            conn.close()
+            return jsonify({'success': False, 'error': '재고가 부족합니다'}), 400
+
+        # 주문 생성
+        unit_price = product['price']
+        total_price = unit_price * quantity
+
+        cursor = conn.execute('''
+            INSERT INTO orders (product_id, product_name, quantity, unit_price, total_price,
+                              customer_name, customer_phone, customer_address, order_status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+        ''', (product_id, product['name'], quantity, unit_price, total_price,
+              customer_name, customer_phone, customer_address))
+
+        order_id = cursor.lastrowid
+
+        # 재고 감소
+        conn.execute('UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ?',
+                    (quantity, product_id))
+
+        conn.commit()
+        conn.close()
+
+        return jsonify({
+            'success': True,
+            'order_id': order_id,
+            'message': '주문이 성공적으로 완료되었습니다!',
+            'total_price': total_price
+        })
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+# 주문 조회 API
+@app.route('/api/orders/<int:order_id>', methods=['GET'])
+def get_order(order_id):
+    """주문 조회 API"""
+    try:
+        conn = get_db_connection()
+        order = conn.execute('SELECT * FROM orders WHERE id = ?', (order_id,)).fetchone()
+        conn.close()
+
+        if not order:
+            return jsonify({'success': False, 'error': '주문을 찾을 수 없습니다'}), 404
+
+        return jsonify({
+            'success': True,
+            'order': dict(order)
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 # 대시보드 (기존 유지)
 @app.route('/dashboard')
