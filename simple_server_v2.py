@@ -392,6 +392,252 @@ def product_detail(product_id):
     except FileNotFoundError:
         return f'<h1>템플릿 파일을 찾을 수 없습니다: {template_path}</h1>', 404
 
+# 상품페이지 생성 및 쇼핑몰 등록 API
+@app.route('/api/products/<int:product_id>/publish-to-shop', methods=['POST'])
+def publish_to_shop(product_id):
+    """상품의 전문 쇼핑몰 페이지를 생성하고 등록"""
+    try:
+        conn = get_db_connection()
+        product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
+        conn.close()
+
+        if not product:
+            return jsonify({'success': False, 'message': '상품을 찾을 수 없습니다'}), 404
+
+        # 이미 shop_page_generated 플래그가 있다면 생성 완료 상태로 처리
+        # (나중에 DB에 컬럼 추가 가능)
+
+        shop_url = f"http://localhost:8001/shop/product/{product_id}"
+
+        return jsonify({
+            'success': True,
+            'message': f'상품 "{product["name"]}"의 전문 쇼핑몰 페이지가 생성되었습니다!',
+            'shop_url': shop_url,
+            'product_id': product_id
+        })
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+# 고객용 전문 상품 상세페이지
+@app.route('/shop/product/<int:product_id>')
+def shop_product_detail(product_id):
+    """AI 분석 기반 전문 상품 상세페이지 (고객용)"""
+    try:
+        conn = get_db_connection()
+        product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
+        conn.close()
+
+        if not product:
+            return '<h1>상품을 찾을 수 없습니다</h1>', 404
+
+        # AI 분석 데이터 파싱
+        analysis = {}
+        if product['analysis_data']:
+            try:
+                analysis = json.loads(product['analysis_data'])
+            except:
+                analysis = {}
+
+        # 상품 정보
+        name = product['name']
+        price = int(product['price'])
+        description = product['description'] or '상품 설명이 없습니다'
+        image_url = product['image_url'] or 'https://via.placeholder.com/500'
+        category = product['category'] or '기타'
+        stock = product['stock_quantity'] or 0
+
+        # AI 추천사항
+        recommendations_html = ''
+        if analysis.get('recommendations'):
+            recommendations_html = '<ul style="list-style: none; padding: 0;">'
+            for rec in analysis['recommendations']:
+                recommendations_html += f'<li style="padding: 10px; background: #f0f8ff; margin: 5px 0; border-radius: 5px;">✅ {rec}</li>'
+            recommendations_html += '</ul>'
+
+        # AI 점수
+        scores_html = ''
+        if analysis.get('scores'):
+            scores = analysis['scores']
+            scores_html = f'''
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin: 20px 0;">
+                <div style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 20px; border-radius: 10px; text-align: center;">
+                    <div style="font-size: 0.9em;">판매력</div>
+                    <div style="font-size: 2.5em; font-weight: bold;">{scores.get("sales", "N/A")}</div>
+                </div>
+                <div style="background: linear-gradient(135deg, #56ab2f, #a8e063); color: white; padding: 20px; border-radius: 10px; text-align: center;">
+                    <div style="font-size: 0.9em;">수익성</div>
+                    <div style="font-size: 2.5em; font-weight: bold;">{scores.get("profit", "N/A")}</div>
+                </div>
+                <div style="background: linear-gradient(135deg, #f093fb, #f5576c); color: white; padding: 20px; border-radius: 10px; text-align: center;">
+                    <div style="font-size: 0.9em;">경쟁도</div>
+                    <div style="font-size: 2.5em; font-weight: bold;">{scores.get("competition", "N/A")}</div>
+                </div>
+            </div>
+            '''
+
+        # 타겟 고객
+        target_html = ''
+        if analysis.get('target'):
+            target = analysis['target']
+            target_html = f'''
+            <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin: 20px 0;">
+                <h3 style="color: #667eea;">👥 이런 분들께 추천해요!</h3>
+                <p>{target.get("analysis", "")}</p>
+                <p><strong>연령대:</strong> {target.get("ageGroup", "전 연령")}</p>
+            </div>
+            '''
+
+        # 전문 상품페이지 HTML
+        return f'''
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{name} - 지수 AI 쇼핑몰</title>
+    <style>
+        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }}
+        .container {{
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }}
+        .header {{
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }}
+        .header h1 {{
+            font-size: 2em;
+            margin-bottom: 10px;
+        }}
+        .product-grid {{
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            padding: 40px;
+        }}
+        .product-image img {{
+            width: 100%;
+            border-radius: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }}
+        .product-info {{
+            display: flex;
+            flex-direction: column;
+        }}
+        .price {{
+            font-size: 2.5em;
+            color: #667eea;
+            font-weight: bold;
+            margin: 20px 0;
+        }}
+        .category-badge {{
+            display: inline-block;
+            background: #e8f0fe;
+            color: #667eea;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            margin-bottom: 15px;
+        }}
+        .buy-button {{
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: auto;
+            transition: all 0.3s ease;
+        }}
+        .buy-button:hover {{
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }}
+        .description {{
+            padding: 40px;
+            border-top: 1px solid #e8e8e8;
+        }}
+        .stock-info {{
+            background: #f0f8ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            text-align: center;
+        }}
+        @media (max-width: 768px) {{
+            .product-grid {{
+                grid-template-columns: 1fr;
+                gap: 20px;
+                padding: 20px;
+            }}
+            .header h1 {{ font-size: 1.5em; }}
+            .price {{ font-size: 2em; }}
+        }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖💕 지수 AI 쇼핑몰</h1>
+            <p>AI가 분석한 최고의 상품</p>
+        </div>
+
+        <div class="product-grid">
+            <div class="product-image">
+                <img src="{image_url}" alt="{name}">
+            </div>
+            <div class="product-info">
+                <span class="category-badge">📂 {category}</span>
+                <h2>{name}</h2>
+                <div class="price">{price:,}원</div>
+                <div class="stock-info">
+                    <strong>재고:</strong> {stock}개 남음
+                </div>
+                {target_html}
+                <button class="buy-button" onclick="alert('주문 기능은 곧 오픈됩니다! 💕')">
+                    🛒 지금 구매하기
+                </button>
+            </div>
+        </div>
+
+        <div class="description">
+            <h2 style="color: #667eea; margin-bottom: 20px;">📝 상품 설명</h2>
+            <p style="line-height: 1.8; color: #555;">{description}</p>
+
+            {scores_html}
+
+            {recommendations_html if recommendations_html else ''}
+
+            <div style="margin-top: 40px; padding: 20px; background: #f8f9fa; border-radius: 10px; text-align: center;">
+                <p style="color: #888; font-size: 0.9em;">
+                    💡 이 상품은 지수 AI가 분석하여 추천하는 상품입니다<br>
+                    <a href="/homepage" style="color: #667eea;">← 쇼핑몰로 돌아가기</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+        '''
+
+    except Exception as e:
+        return f'<h1>오류 발생</h1><p>{str(e)}</p>', 500
+
 # 대시보드 (기존 유지)
 @app.route('/dashboard')
 def dashboard():
