@@ -591,6 +591,9 @@ def shop_product_detail(product_id):
 
         # 상세정보 (크롤링 데이터)
         detail_html = ''
+        thumbnail_html = ''
+        detail_images_html = ''
+
         if product['detail_info']:
             try:
                 detail_data = json.loads(product['detail_info'])
@@ -633,9 +636,31 @@ def shop_product_detail(product_id):
                         <p style="line-height: 1.8; margin-top: 10px;">{detail_data["detailed_description"]}</p>
                     </div>
                     '''
+
+                # 썸네일 이미지 갤러리
+                if detail_data.get('thumbnail_images') and detail_data['thumbnail_images']:
+                    thumbnail_images = detail_data['thumbnail_images']
+                    thumb_items = []
+                    for thumb_url in thumbnail_images:
+                        thumb_items.append(f'<img src="{thumb_url}" alt="썸네일" class="thumbnail" onclick="document.getElementById(\'mainImage\').src=\'{thumb_url}\'">')
+                    thumbnail_html = '<div class="thumbnail-gallery">' + ''.join(thumb_items) + '</div>'
+
+                # 상세 설명 이미지들
+                if detail_data.get('detail_images') and detail_data['detail_images']:
+                    detail_imgs = detail_data['detail_images']
+                    images_html = ''.join([f'<img src="{img}" style="width: 100%; margin: 10px 0; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);" alt="상세 이미지">' for img in detail_imgs])
+                    detail_images_html = f'''
+                    <div style="margin: 40px 0;">
+                        <h3 style="color: #667eea; margin-bottom: 20px;">📸 상품 상세 이미지</h3>
+                        {images_html}
+                    </div>
+                    '''
+
             except Exception as e:
                 print(f"[상세정보 파싱 오류] {e}")
                 detail_html = ''
+                thumbnail_html = ''
+                detail_images_html = ''
 
         # 전문 상품페이지 HTML
         return f'''
@@ -677,10 +702,38 @@ def shop_product_detail(product_id):
             gap: 40px;
             padding: 40px;
         }}
-        .product-image img {{
+        .product-image {{
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }}
+        .product-image .main-image {{
             width: 100%;
             border-radius: 15px;
             box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }}
+        .product-image .main-image:hover {{
+            transform: scale(1.02);
+        }}
+        .thumbnail-gallery {{
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }}
+        .thumbnail {{
+            width: 100%;
+            aspect-ratio: 1;
+            object-fit: cover;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }}
+        .thumbnail:hover {{
+            border-color: #667eea;
+            transform: scale(1.05);
         }}
         .product-info {{
             display: flex;
@@ -748,7 +801,8 @@ def shop_product_detail(product_id):
 
         <div class="product-grid">
             <div class="product-image">
-                <img src="{image_url}" alt="{name}">
+                <img src="{image_url}" alt="{name}" class="main-image" id="mainImage">
+                {thumbnail_html}
             </div>
             <div class="product-info">
                 <span class="category-badge">📂 {category}</span>
@@ -773,6 +827,8 @@ def shop_product_detail(product_id):
             {recommendations_html if recommendations_html else ''}
 
             {detail_html}
+
+            {detail_images_html}
 
             <div style="margin-top: 40px; padding: 20px; background: #f8f9fa; border-radius: 10px; text-align: center;">
                 <p style="color: #888; font-size: 0.9em;">
