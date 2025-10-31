@@ -313,7 +313,178 @@ def create_bulk_products():
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
-# 홈페이지 (DB 연동)
+# 고객용 쇼핑몰 메인 페이지
+@app.route('/shop')
+def shop_home():
+    """고객용 쇼핑몰 메인 페이지 - 이쁜 디자인"""
+    try:
+        conn = get_db_connection()
+        products = conn.execute('SELECT * FROM products WHERE stock_quantity > 0 ORDER BY created_at DESC LIMIT 20').fetchall()
+        conn.close()
+
+        # 상품 카드 HTML 생성
+        product_cards_html = ''
+        for product in products:
+            image_url = product['image_url'] if product['image_url'] else 'https://via.placeholder.com/300'
+            product_id = product['id']
+            product_name = product['name']
+            product_price = int(product['price'])
+            product_category = product['category'] or '기타'
+
+            product_cards_html += f'''
+            <a href="/shop/product/{product_id}" class="product-card-link">
+                <div class="product-card">
+                    <div class="product-image-wrapper">
+                        <img src="{image_url}" alt="{product_name}">
+                    </div>
+                    <div class="product-info-card">
+                        <span class="category-tag">{product_category}</span>
+                        <h3 class="product-name">{product_name}</h3>
+                        <div class="product-price">{product_price:,}원</div>
+                    </div>
+                </div>
+            </a>
+            '''
+
+        return f'''
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>지수 AI 쇼핑몰 - 메인</title>
+    <style>
+        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: #f8f9fa;
+            min-height: 100vh;
+        }}
+        .header {{
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 20px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }}
+        .header h1 {{
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }}
+        .header p {{
+            font-size: 1.1em;
+            opacity: 0.9;
+        }}
+        .container {{
+            max-width: 1200px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }}
+        .section-title {{
+            font-size: 1.8em;
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+        }}
+        .products-grid {{
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 30px;
+            margin-bottom: 60px;
+        }}
+        .product-card-link {{
+            text-decoration: none;
+            color: inherit;
+        }}
+        .product-card {{
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+        }}
+        .product-card:hover {{
+            transform: translateY(-8px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+        }}
+        .product-image-wrapper {{
+            width: 100%;
+            height: 280px;
+            overflow: hidden;
+            background: #f5f5f5;
+        }}
+        .product-image-wrapper img {{
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }}
+        .product-info-card {{
+            padding: 20px;
+        }}
+        .category-tag {{
+            display: inline-block;
+            background: #e8f0fe;
+            color: #667eea;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }}
+        .product-name {{
+            font-size: 1.1em;
+            font-weight: 600;
+            color: #333;
+            margin: 10px 0;
+            line-height: 1.4;
+            min-height: 50px;
+        }}
+        .product-price {{
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #667eea;
+            margin-top: 10px;
+        }}
+        .footer {{
+            background: #f8f9fa;
+            border-top: 1px solid #e0e0e0;
+            padding: 40px 20px;
+            text-align: center;
+            color: #666;
+        }}
+        @media (max-width: 768px) {{
+            .header h1 {{ font-size: 1.8em; }}
+            .products-grid {{
+                grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+                gap: 15px;
+            }}
+        }}
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖💕 지수 AI 쇼핑몰</h1>
+        <p>AI가 분석한 최고의 상품을 만나보세요</p>
+    </div>
+
+    <div class="container">
+        <h2 class="section-title">✨ 추천 상품 ({len(products)}개)</h2>
+        <div class="products-grid">
+            {product_cards_html}
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>이 상품은 지수 AI가 분석하여 추천하는 상품입니다</p>
+        <p style="margin-top: 10px; color: #999; font-size: 0.9em;">© 2025 지수 AI 쇼핑몰. All rights reserved.</p>
+    </div>
+</body>
+</html>
+        '''
+    except Exception as e:
+        return f'<h1>오류: {str(e)}</h1>'
+
+# 관리자용 홈페이지 (DB 연동)
 @app.route('/homepage')
 def homepage():
     """홈페이지 - 실제 DB 상품 표시"""
@@ -904,7 +1075,7 @@ def shop_product_detail(product_id):
             <div style="margin-top: 40px; padding: 20px; background: #f8f9fa; border-radius: 10px; text-align: center;">
                 <p style="color: #888; font-size: 0.9em;">
                     💡 이 상품은 지수 AI가 분석하여 추천하는 상품입니다<br>
-                    <a href="/homepage" style="color: #667eea;">← 쇼핑몰로 돌아가기</a>
+                    <a href="/shop" style="color: #667eea;">← 쇼핑몰로 돌아가기</a>
                 </p>
             </div>
         </div>
