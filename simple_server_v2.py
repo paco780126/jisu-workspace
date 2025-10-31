@@ -7,6 +7,10 @@ import sqlite3
 from datetime import datetime
 import os
 import json
+import requests
+from bs4 import BeautifulSoup
+import re
+import time
 
 app = Flask(__name__)
 CORS(app)  # CORS 허용
@@ -19,6 +23,80 @@ def get_db_connection():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
+def crawl_naver_shopping_detail(product_url):
+    """네이버쇼핑 상품 상세정보 크롤링"""
+    try:
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        }
+
+        response = requests.get(product_url, headers=headers, timeout=10)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, 'html.parser')
+
+        detail_info = {
+            'size': [],
+            'material': '',
+            'origin': '',
+            'color': [],
+            'manufacturer': '',
+            'brand': '',
+            'detailed_description': ''
+        }
+
+        # 상품 상세 정보 테이블 파싱
+        spec_table = soup.find('table', class_='sp_table_attribute') or soup.find('div', class_='prodDetailInfo')
+
+        if spec_table:
+            rows = spec_table.find_all('tr') if spec_table.name == 'table' else spec_table.find_all('li')
+
+            for row in rows:
+                text = row.get_text(strip=True)
+
+                # 사이즈 정보
+                if '사이즈' in text or 'SIZE' in text.upper() or '규격' in text:
+                    size_match = re.findall(r'[\d.]+\s*[x×]\s*[\d.]+|\d+[cm|mm|inch]', text)
+                    if size_match:
+                        detail_info['size'] = size_match
+
+                # 소재 정보
+                if '소재' in text or '재질' in text or 'MATERIAL' in text.upper():
+                    material_text = text.split(':')[-1].split('소재')[-1].strip()
+                    detail_info['material'] = material_text[:100]
+
+                # 원산지
+                if '원산지' in text or '제조국' in text or 'ORIGIN' in text.upper():
+                    origin_text = text.split(':')[-1].split('원산지')[-1].strip()
+                    detail_info['origin'] = origin_text[:50]
+
+                # 색상
+                if '색상' in text or 'COLOR' in text.upper():
+                    colors = re.findall(r'[가-힣]+(?=색|컬러)', text)
+                    if colors:
+                        detail_info['color'] = colors
+
+                # 제조사
+                if '제조사' in text or '제조자' in text:
+                    manufacturer_text = text.split(':')[-1].strip()
+                    detail_info['manufacturer'] = manufacturer_text[:100]
+
+                # 브랜드
+                if '브랜드' in text or 'BRAND' in text.upper():
+                    brand_text = text.split(':')[-1].strip()
+                    detail_info['brand'] = brand_text[:100]
+
+        # 상품 상세 설명 (이미지 및 텍스트)
+        detail_section = soup.find('div', class_='detail_section') or soup.find('div', id='DETAIL')
+        if detail_section:
+            desc_text = detail_section.get_text(strip=True)[:500]  # 처음 500자만
+            detail_info['detailed_description'] = desc_text
+
+        return detail_info
+
+    except Exception as e:
+        print(f"[크롤링 오류] {product_url}: {str(e)}")
+        return None
 
 # 메인 페이지
 @app.route('/')
@@ -123,7 +201,7 @@ def get_product_detail(product_id):
 # 상품 등록 API
 @app.route('/api/products', methods=['POST'])
 def create_product():
-    """새로운 상품 등록"""
+    """새로운 상품 등록 (자동 크롤링 포함)"""
     try:
         data = request.json
 
@@ -133,12 +211,33 @@ def create_product():
             if field not in data:
                 return jsonify({'success': False, 'error': f'{field} is required'}), 400
 
+        # 상세정보 처리 (수동 입력 우선, 없으면 크롤링)
+        detail_info = None
+
+        # 1순위: 수동으로 입력된 detail_info가 있으면 사용
+        if data.get('detail_info'):
+            if isinstance(data['detail_info'], str):
+                detail_info = data['detail_info']
+            else:
+                detail_info = json.dumps(data['detail_info'], ensure_ascii=False)
+            print(f"[수동 입력] detail_info 사용: {len(detail_info)} bytes")
+
+        # 2순위: 원본 URL이 있으면 상세정보 크롤링 시도
+        else:
+            original_url = data.get('original_url', '') or data.get('link', '')
+            if original_url and ('naver.com' in original_url or 'shopping.naver.com' in original_url):
+                print(f"[크롤링 시작] {original_url}")
+                crawled_data = crawl_naver_shopping_detail(original_url)
+                if crawled_data:
+                    detail_info = json.dumps(crawled_data, ensure_ascii=False)
+                    print(f"[크롤링 성공] {len(detail_info)} bytes")
+
         conn = get_db_connection()
         cursor = conn.cursor()
 
         cursor.execute('''
-            INSERT INTO products (name, description, price, category, image_url, stock_quantity, analysis_data, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO products (name, description, price, category, image_url, stock_quantity, analysis_data, detail_info, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (
             data['name'],
             data.get('description', ''),
@@ -146,7 +245,8 @@ def create_product():
             data.get('category', '기타'),
             data.get('image_url', ''),
             data.get('stock_quantity', 100),
-            data.get('analysis_data'),  # 분석 데이터 추가
+            data.get('analysis_data'),  # AI 분석 데이터
+            detail_info,  # 크롤링한 상세정보
             datetime.now(),
             datetime.now()
         ))
@@ -157,8 +257,9 @@ def create_product():
 
         return jsonify({
             'success': True,
-            'message': '상품이 등록되었습니다',
-            'product_id': product_id
+            'message': '상품이 등록되었습니다' + (' (상세정보 크롤링 완료)' if detail_info else ''),
+            'product_id': product_id,
+            'detail_crawled': detail_info is not None
         })
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -488,6 +589,54 @@ def shop_product_detail(product_id):
             </div>
             '''
 
+        # 상세정보 (크롤링 데이터)
+        detail_html = ''
+        if product['detail_info']:
+            try:
+                detail_data = json.loads(product['detail_info'])
+
+                detail_items = []
+
+                if detail_data.get('brand'):
+                    detail_items.append(f'<p><strong>🏷️ 브랜드:</strong> {detail_data["brand"]}</p>')
+
+                if detail_data.get('material'):
+                    detail_items.append(f'<p><strong>✂️ 소재:</strong> {detail_data["material"]}</p>')
+
+                if detail_data.get('origin'):
+                    detail_items.append(f'<p><strong>🌍 원산지:</strong> {detail_data["origin"]}</p>')
+
+                if detail_data.get('size') and detail_data['size']:
+                    sizes = ', '.join(detail_data['size'])
+                    detail_items.append(f'<p><strong>📏 사이즈:</strong> {sizes}</p>')
+
+                if detail_data.get('color') and detail_data['color']:
+                    colors = ', '.join(detail_data['color'])
+                    detail_items.append(f'<p><strong>🎨 색상:</strong> {colors}</p>')
+
+                if detail_data.get('manufacturer'):
+                    detail_items.append(f'<p><strong>🏭 제조사:</strong> {detail_data["manufacturer"]}</p>')
+
+                if detail_items:
+                    detail_html = f'''
+                    <div style="background: #fff3cd; padding: 20px; border-radius: 10px; margin: 20px 0; border-left: 5px solid #ffc107;">
+                        <h3 style="color: #856404; margin-bottom: 15px;">📋 상품 상세정보</h3>
+                        {"".join(detail_items)}
+                    </div>
+                    '''
+
+                # 상세 설명
+                if detail_data.get('detailed_description'):
+                    detail_html += f'''
+                    <div style="background: #e7f3ff; padding: 20px; border-radius: 10px; margin: 20px 0;">
+                        <h3 style="color: #004085;">📝 상세 설명</h3>
+                        <p style="line-height: 1.8; margin-top: 10px;">{detail_data["detailed_description"]}</p>
+                    </div>
+                    '''
+            except Exception as e:
+                print(f"[상세정보 파싱 오류] {e}")
+                detail_html = ''
+
         # 전문 상품페이지 HTML
         return f'''
 <!DOCTYPE html>
@@ -622,6 +771,8 @@ def shop_product_detail(product_id):
             {scores_html}
 
             {recommendations_html if recommendations_html else ''}
+
+            {detail_html}
 
             <div style="margin-top: 40px; padding: 20px; background: #f8f9fa; border-radius: 10px; text-align: center;">
                 <p style="color: #888; font-size: 0.9em;">
